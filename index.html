@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My English</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--text:#1c2030;--acc:#4656d8}
+@media(prefers-color-scheme:dark){:root{--bg:#12141c;--card:#1e212d;--text:#eceef6;--acc:#7886ff}}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:560px;margin:auto;padding:16px}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#fff;margin:4px 4px 4px 0}
+section{background:var(--card);border-radius:16px;padding:16px;margin-top:12px}
+textarea,input{box-sizing:border-box;width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid #8886;background:transparent;color:inherit}
+.big{font-size:28px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h2>My English</h2>
+<p><a href="course.html">Курс A1–C2</a></p>
+<nav>
+<button onclick="words()">Слова</button>
+<button onclick="build()">Предложения</button>
+<button onclick="speak()">Речь</button>
+<button onclick="writing()">Письмо</button>
+<button onclick="exam()">Экзамен</button>
+</nav>
+<section id="s"></section>
+</main>
+<script>
+const W=[["apple","яблоко"],["house","дом"],["water","вода"],["friend","друг"],["work","работа"],["time","время"],["day","день"],["night","ночь"],["book","книга"],["city","город"],["family","семья"],["food","еда"],["morning","утро"],["question","вопрос"],["answer","ответ"],["computer","компьютер"],["screen","экран"],["keyboard","клавиатура"],["to learn","учить"],["to read","читать"],["to write","писать"],["to speak","говорить"],["to listen","слушать"],["to understand","понимать"]];
+const P=[["I like to read books","Мне нравится читать книги"],["My friend lives in a big city","Мой друг живёт в большом городе"],["I want to learn English","Я хочу учить английский"],["What time is it","Который час"],["I do not understand the question","Я не понимаю вопрос"],["She drinks water in the morning","Она пьёт воду утром"]];
+const s=document.getElementById("s");
+let mem={};try{mem=JSON.parse(localStorage.getItem("eng"))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem("eng",JSON.stringify(mem))}catch(e){}};
+const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const norm=t=>t.toLowerCase().replace(/[^a-z ]/g,"").replace(/\s+/g," ").trim();
+function btn(text,fn,box=s){const b=document.createElement("button");b.textContent=text;b.onclick=fn;box.appendChild(b);return b}
+function say(t){if(!window.speechSynthesis)return alert("Озвучка не поддерживается");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=.85;speechSynthesis.speak(u)}
+
+function words(){
+ const now=Date.now(),due=W.filter(w=>!mem[w[0]]||mem[w[0]].next<=now);
+ if(!due.length){s.innerHTML="<p>На сейчас все слова повторены. Возвращайтесь позже!</p>";return}
+ const [en,ru]=pick(due);
+ s.innerHTML=`<p>К повторению: ${due.length}</p><p class="big">${en}</p><p class="big" id="t"></p>`;
+ btn("🔊",()=>say(en));
+ btn("Показать перевод",e=>{document.getElementById("t").textContent=ru;e.target.remove();
+  btn("Знал",()=>{const l=((mem[en]||{}).level||0)+1;mem[en]={level:l,next:Date.now()+86400000*Math.min(2**(l-1),30)};save();words()});
+  btn("Не знал",()=>{mem[en]={level:0,next:Date.now()+60000};save();words()});
+ });
+}
+function build(){
+ const [en,ru]=pick(P);let out=[];
+ s.innerHTML=`<p>Составьте: <b>${ru}</b></p><p id="o"></p><div id="b"></div><p id="r"></p>`;
+ const o=document.getElementById("o"),b=document.getElementById("b"),r=document.getElementById("r");
+ mix(en.split(" ")).forEach(w=>btn(w,e=>{out.push(w);e.target.remove();o.textContent=out.join(" ");
+  if(!b.children.length)r.textContent=out.join(" ")===en?"✅ Верно!":"❌ Правильно: "+en},b));
+ btn("Заново / дальше",build);
+}
+function speak(){
+ const [en,ru]=pick(P);
+ s.innerHTML=`<p class="big">${en}</p><p>${ru}</p><p id="r"></p>`;
+ const r=document.getElementById("r");
+ btn("🔊 Послушать",()=>say(en));
+ btn("🎤 Сказать",()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!R){r.textContent="Этот браузер не распознаёт речь. Повторите вслух за озвучкой.";return}
+  const x=new R();x.lang="en-US";r.textContent="Слушаю…";
+  x.onresult=e=>{const h=e.results[0][0].transcript,heard=norm(h).split(" "),t=norm(en).split(" ");
+   const n=t.filter(w=>heard.includes(w)).length;r.textContent=`Услышано: ${h}. Совпало слов: ${n} из ${t.length}`};
+  x.onerror=e=>r.textContent="Не получилось: "+e.error;
+  x.onend=()=>{if(r.textContent==="Слушаю…")r.textContent="Ничего не услышано"};
+  x.start()});
+ btn("Дальше",speak);
+}
+function writing(){
+ const q=pick(["Describe your day.","What do you like to do in your free time?","Describe your favourite computer game.","Why do you want to learn English?"]);
+ s.innerHTML=`<p><b>${q}</b></p><p>Напишите 5–7 предложений. Без сведений о службе.</p><textarea id="a" rows="7"></textarea><p id="r"></p>`;
+ const a=document.getElementById("a"),r=document.getElementById("r");a.value=mem._draft||"";
+ a.oninput=()=>{mem._draft=a.value;save();r.textContent="Слов: "+(norm(a.value).split(" ").filter(Boolean).length)};
+ btn("Скопировать для проверки ИИ",()=>{const t=`Проверь мой английский, объясни ошибки по-русски и поставь оценку из 10.\nЗадание: ${q}\nОтвет: ${a.value}`;
+  const fail=()=>{a.value=t;a.select();r.textContent="Скопируйте выделенный текст вручную"};
+  navigator.clipboard?navigator.clipboard.writeText(t).then(()=>r.textContent="Скопировано. Вставьте в чат с ИИ.",fail):fail()});
+ btn("Другое задание",()=>{mem._draft="";save();writing()});
+}
+function exam(){
+ const list=mix(W).slice(0,10);let i=0,ok=0;
+ (function step(){
+  if(i===list.length){s.innerHTML=`<p class="big">Результат: ${ok} из ${list.length}</p>`;btn("Ещё раз",exam);return}
+  const [en,ru]=list[i];
+  s.innerHTML=`<p>${i+1}/10. Напишите по-английски: <b>${ru}</b></p><input id="a" autocomplete="off" autocapitalize="off"><p id="r"></p>`;
+  const a=document.getElementById("a");
+  btn("Ответить",e=>{const good=norm(a.value).replace(/^to /,"")===en.replace(/^to /,"");if(good)ok++;
+   document.getElementById("r").textContent=good?"✅ Верно":"❌ Правильно: "+en;e.target.remove();btn("Дальше",()=>{i++;step()})});
+ })();
+}
+words();
+</script>
+</body>
+</html>
